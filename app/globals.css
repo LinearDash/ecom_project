@@ -884,6 +884,73 @@ a:hover {
 .form-stack > .full {
   align-self: stretch;
 }
+.form-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 19px;
+}
+.reviews {
+  margin-top: 90px;
+  padding-top: 50px;
+  border-top: 1px solid var(--line);
+}
+.reviews h2 {
+  font-size: 32px;
+  margin: 10px 0 14px;
+}
+.review-average,
+.review-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12px;
+}
+.reviews-layout {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 60px;
+  align-items: start;
+  margin-top: 30px;
+}
+.review-card {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--line);
+  font-size: 13px;
+  line-height: 1.8;
+}
+.review-card p {
+  margin-top: 8px;
+}
+.stars {
+  display: inline-flex;
+  gap: 2px;
+}
+.stars svg,
+.rating-input svg {
+  color: var(--line);
+}
+.stars svg.on,
+.rating-input svg.on {
+  color: var(--ink);
+  fill: var(--ink);
+}
+.rating-input {
+  border: 0;
+  padding: 0;
+  display: flex;
+  gap: 4px;
+  align-items: center;
+  font-size: 12px;
+}
+.rating-input legend {
+  margin-bottom: 7px;
+}
+.rating-input button {
+  background: none;
+  border: 0;
+  padding: 2px;
+  line-height: 0;
+}
 .checkout-card {
   margin-top: 0;
   background: var(--white);
@@ -1913,5 +1980,16 @@ a:hover {
   *::after {
     transition: none !important;
     animation: none !important;
+  }
+}
+
+@media (max-width: 768px) {
+  .form-row,
+  .reviews-layout {
+    grid-template-columns: 1fr;
+    gap: 19px;
+  }
+  .reviews {
+    margin-top: 60px;
   }
 }

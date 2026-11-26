@@ -35,14 +35,14 @@ export default function CheckoutForm({ products, email }) {
     if (busy) return;
     setBusy(true);
     setError("");
-    const name = new FormData(e.currentTarget).get("name");
+    const f = Object.fromEntries(new FormData(e.currentTarget));
     const fingerprint = JSON.stringify(items);
     if (request.current?.fingerprint !== fingerprint)
       request.current = { fingerprint, id: crypto.randomUUID() };
     try {
       const result = await placeOrder({
         items,
-        name,
+        ...f,
         requestId: request.current.id,
       });
       if (result.error) {
@@ -52,7 +52,7 @@ export default function CheckoutForm({ products, email }) {
         return;
       }
       clear();
-      router.push(`/orders?placed=${result.id}`);
+      router.push(`/checkout/pay/${result.id}`);
       router.refresh();
     } catch {
       setError(
@@ -77,13 +77,58 @@ export default function CheckoutForm({ products, email }) {
             required
           />
         </label>
+        <div className="form-row">
+          <label>
+            Account email
+            <input value={email} readOnly type="email" />
+          </label>
+          <label>
+            Contact number
+            <input
+              name="phone"
+              type="tel"
+              autoComplete="tel"
+              placeholder="+977 98XXXXXXXX"
+              pattern="\+?[0-9][0-9 \-]{5,18}[0-9]"
+              title="6–20 digits; spaces, dashes and a leading + are allowed"
+              required
+            />
+          </label>
+        </div>
         <label>
-          Account email
-          <input value={email} readOnly type="email" />
+          Delivery address
+          <input
+            name="address"
+            autoComplete="street-address"
+            placeholder="Street, area, house number"
+            minLength="5"
+            maxLength="200"
+            required
+          />
+        </label>
+        <label>
+          City
+          <input
+            name="city"
+            autoComplete="address-level2"
+            placeholder="Kathmandu"
+            minLength="2"
+            maxLength="100"
+            required
+          />
+        </label>
+        <label>
+          Delivery notes (optional)
+          <textarea
+            name="notes"
+            rows="3"
+            maxLength="300"
+            placeholder="Landmark, preferred time, anything we should know"
+          />
         </label>
         <p className="message">
-          This is a demo checkout. No payment is collected and no products will
-          be shipped.
+          You will pay through the eSewa test portal. This is a demo store, so
+          no real money moves and no products will be shipped.
         </p>
         {invalid && (
           <p className="message error">
@@ -97,7 +142,7 @@ export default function CheckoutForm({ products, email }) {
           </p>
         )}
         <button className="button" disabled={busy || invalid}>
-          {busy ? "Placing your order…" : "Place demo order"}
+          {busy ? "Placing your order…" : "Continue to eSewa"}
           <ArrowRight size={16} />
         </button>
       </form>

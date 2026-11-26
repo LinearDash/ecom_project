@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { money } from "@/lib/catalog";
 export default function OrderList({ orders, renderActions }) {
   return (
@@ -25,6 +26,17 @@ export default function OrderList({ orders, renderActions }) {
               {order.customer_name} · {order.email}
             </p>
           )}
+          {order.address && (
+            <p className="order-customer">
+              {order.address}, {order.city} · {order.phone}
+              {order.notes && (
+                <>
+                  <br />
+                  Note: {order.notes}
+                </>
+              )}
+            </p>
+          )}
           <div className="order-items">
             {order.order_items.map((item) => (
               <div key={item.id} className="summary-line">
@@ -40,6 +52,16 @@ export default function OrderList({ orders, renderActions }) {
             <span>
               Total <strong>{money(order.total)}</strong>
             </span>
+            <span className="muted">
+              {order.payment_status === "paid" ? "Paid via eSewa" : "Unpaid"}
+            </span>
+            {!renderActions &&
+              order.status === "pending" &&
+              order.payment_status === "unpaid" && (
+                <Link className="button" href={`/checkout/pay/${order.id}`}>
+                  Pay with eSewa
+                </Link>
+              )}
             {renderActions?.(order)}
           </div>
         </article>

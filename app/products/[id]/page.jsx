@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ArrowLeft, Check } from "lucide-react";
-import { getProduct } from "@/lib/data";
+import { getProduct, getReviews } from "@/lib/data";
+import { getAccount } from "@/lib/auth";
 import { money } from "@/lib/catalog";
 import ProductImage from "@/components/product-image";
 import AddToCart from "@/components/add-to-cart";
+import Reviews from "@/components/reviews";
 export default async function ProductPage({ params }) {
   const { id } = await params;
   if (
@@ -13,6 +15,7 @@ export default async function ProductPage({ params }) {
     notFound();
   const product = await getProduct(id);
   if (!product) notFound();
+  const [reviews, { user }] = await Promise.all([getReviews(id), getAccount()]);
   return (
     <div className="container page-space">
       <Link className="back-link" href="/#collection">
@@ -42,10 +45,12 @@ export default async function ProductPage({ params }) {
           <div className="detail-note">
             A small addition to your everyday ritual.
             <br />
-            Prices in Nepalese rupees. Demo checkout, no payment required.
+            Prices in Nepalese rupees. Demo store; pay with the eSewa test
+            portal.
           </div>
         </div>
       </div>
+      <Reviews productId={id} reviews={reviews} signedIn={Boolean(user)} />
     </div>
   );
 }

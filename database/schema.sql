@@ -44,6 +44,13 @@ create table public.orders (
   user_id uuid not null references public.users(id),
   customer_name text not null,
   email text not null,
+  phone text not null default '',
+  address text not null default '',
+  city text not null default '',
+  notes text not null default '',
+  payment_method text not null default 'demo' check (payment_method in ('demo','cod','esewa')),
+  payment_status text not null default 'unpaid' check (payment_status in ('unpaid','paid')),
+  payment_reference text,
   status text not null default 'pending' check (status in ('pending','completed','cancelled')),
   total bigint not null default 0 check (total >= 0),
   request_id uuid not null,
@@ -59,11 +66,21 @@ create table public.order_items (
   quantity integer not null check (quantity between 1 and 999),
   unique(order_id, product_id)
 );
+create table public.reviews (
+  id uuid primary key default gen_random_uuid(),
+  product_id uuid not null references public.products(id),
+  user_id uuid not null references public.users(id),
+  rating integer not null check (rating between 1 and 5),
+  comment text not null check (char_length(comment) between 1 and 1000),
+  created_at timestamptz not null default now(),
+  unique(product_id, user_id)
+);
+create index reviews_product_id_idx on public.reviews(product_id);
 create index orders_user_id_idx on public.orders(user_id);
 create index order_items_order_id_idx on public.order_items(order_id);
 create index order_items_product_id_idx on public.order_items(product_id);
 
-create function public.place_order(p_session text,p_items jsonb,p_name text,p_request_id uuid) returns uuid
+create function public.place_order(p_session text,p_items jsonb,p_name text,p_request_id uuid,p_phone text,p_address text,p_city text,p_notes text) returns uuid
 language plpgsql security invoker set search_path = '' as $$
 declare
   v_user uuid := public.session_user_id(p_session);
@@ -80,6 +97,10 @@ begin
   select id into v_order from public.orders where user_id=v_user and request_id=p_request_id;
   if found then return v_order; end if;
   if p_name is null or char_length(trim(p_name)) not between 2 and 100 then raise exception 'Enter your full name.'; end if;
+  if p_phone is null or trim(p_phone) !~ '^\+?[0-9][0-9 -]{5,18}[0-9]$' then raise exception 'Enter a valid contact number.'; end if;
+  if p_address is null or char_length(trim(p_address)) not between 5 and 200 then raise exception 'Enter your delivery address (5–200 characters).'; end if;
+  if p_city is null or char_length(trim(p_city)) not between 2 and 100 then raise exception 'Enter your city.'; end if;
+  if char_length(coalesce(p_notes,'')) > 300 then raise exception 'Delivery notes can be at most 300 characters.'; end if;
   if p_items is null or jsonb_typeof(p_items) <> 'array' then raise exception 'Your bag is invalid.'; end if;
   if jsonb_array_length(p_items) not between 1 and 100 then raise exception 'Your bag must contain 1–100 products.'; end if;
   if exists(select 1 from jsonb_array_elements(p_items) i
@@ -88,7 +109,8 @@ begin
     or (i->>'quantity')::numeric not between 1 and 999) then raise exception 'Invalid product quantity.'; end if;
   if (select count(*) from jsonb_array_elements(p_items)) <> (select count(distinct (i->>'id')::uuid) from jsonb_array_elements(p_items) i) then raise exception 'Duplicate products in bag.'; end if;
   select email into v_email from public.users where id=v_user;
-  insert into public.orders(user_id,customer_name,email,request_id) values(v_user,trim(p_name),v_email,p_request_id) returning id into v_order;
+  insert into public.orders(user_id,customer_name,email,phone,address,city,notes,request_id)
+    values(v_user,trim(p_name),v_email,trim(p_phone),trim(p_address),trim(p_city),trim(coalesce(p_notes,'')),p_request_id) returning id into v_order;
   -- Lock products in stable ID order to prevent overselling and avoid deadlocks.
   for v_item in select (i->>'id')::uuid as id,(i->>'quantity')::integer as quantity from jsonb_array_elements(p_items) i order by (i->>'id')::uuid loop
     select * into v_product from public.products where id=v_item.id for update;
@@ -129,6 +151,6 @@ language sql stable set search_path = '' as $$
   select * from public.orders where user_id=public.session_user_id(p_session) or public.is_admin(p_session);
 $$;
 -- Only the database owner used by the server may execute these functions.
-revoke all on public.users,public.sessions,public.login_attempts,public.products,public.orders,public.order_items from public;
-revoke all on function public.session_user_id(text),public.is_admin(text),public.visible_orders(text),public.place_order(text,jsonb,text,uuid),public.set_order_status(text,uuid,text) from public;
+revoke all on public.users,public.sessions,public.login_attempts,public.products,public.orders,public.order_items,public.reviews from public;
+revoke all on function public.session_user_id(text),public.is_admin(text),public.visible_orders(text),public.place_order(text,jsonb,text,uuid,text,text,text,text),public.set_order_status(text,uuid,text) from public;
 commit;

@@ -8,17 +8,22 @@ export default async function Orders({ searchParams }) {
   const { user } = await getAccount();
   if (!user) redirect("/login?next=/orders");
   const orders = await getStore().orders(await getSessionHash(), true);
-  const { placed } = await searchParams;
+  const { payment, order } = await searchParams;
   return (
     <div className="container page-space narrow">
       <p className="eyebrow">YOUR PAPER TRAIL</p>
       <h1 className="page-title">My orders.</h1>
-      {placed && orders.some((o) => o.id === placed) && (
+      {payment === "success" && orders.some((o) => o.id === order) && (
         <div className="message success" role="status">
-          <strong>Your order is placed. Thank you!</strong>
+          <strong>Payment received. Thank you!</strong>
           <br />
-          Your demo order is saved and stock has been updated. No payment was
-          collected.
+          Your eSewa test payment was verified and your order is confirmed.
+        </div>
+      )}
+      {payment === "failed" && (
+        <div className="message error" role="alert">
+          Payment was not completed. Your order is saved; you can pay for it
+          below.
         </div>
       )}
       {orders.length ? (

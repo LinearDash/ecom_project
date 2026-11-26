@@ -40,12 +40,34 @@ export async function signOut() {
   revalidatePath("/", "layout");
   redirect("/");
 }
-export async function placeOrder({ items, name, requestId }) {
+export async function placeOrder({
+  items,
+  name,
+  requestId,
+  phone,
+  address,
+  city,
+  notes,
+}) {
   try {
     const { user } = await getAccount();
     if (!user) return { error: "Please sign in before placing an order." };
     if (typeof name !== "string" || name.trim().length < 2 || name.length > 100)
       return { error: "Enter your full name (2–100 characters)." };
+    const ship = {
+      phone: String(phone ?? "").trim(),
+      address: String(address ?? "").trim(),
+      city: String(city ?? "").trim(),
+      notes: String(notes ?? "").trim(),
+    };
+    if (!/^\+?[0-9][0-9 -]{5,18}[0-9]$/.test(ship.phone))
+      return { error: "Enter a valid contact number." };
+    if (ship.address.length < 5 || ship.address.length > 200)
+      return { error: "Enter your delivery address (5–200 characters)." };
+    if (ship.city.length < 2 || ship.city.length > 100)
+      return { error: "Enter your city." };
+    if (ship.notes.length > 300)
+      return { error: "Delivery notes can be at most 300 characters." };
     if (
       !Array.isArray(items) ||
       !items.length ||
@@ -64,9 +86,31 @@ export async function placeOrder({ items, name, requestId }) {
       items,
       name.trim(),
       requestId,
+      ship,
     );
     revalidatePath("/", "layout");
     return { id };
+  } catch (error) {
+    return actionError(error);
+  }
+}
+export async function submitReview({ productId, rating, comment }) {
+  try {
+    const { user } = await getAccount();
+    if (!user) return { error: "Please sign in to leave a review." };
+    const text = String(comment ?? "").trim();
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5)
+      return { error: "Choose a rating from 1 to 5 stars." };
+    if (!text || text.length > 1000)
+      return { error: "Write a review (up to 1000 characters)." };
+    await getStore().saveReview(
+      await getSessionHash(),
+      productId,
+      rating,
+      text,
+    );
+    revalidatePath(`/products/${productId}`);
+    return { success: true };
   } catch (error) {
     return actionError(error);
   }

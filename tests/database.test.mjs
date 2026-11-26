@@ -18,11 +18,17 @@ const requestId = "44444444-4444-4444-8444-444444444444";
 const token = "customer-session-hash",
   adminToken = "admin-session-hash",
   otherToken = "other-session-hash";
+const ship = {
+  phone: "+977 9800000000",
+  address: "12 Lazimpat Road",
+  city: "Kathmandu",
+  notes: "",
+};
 const order = (
   items = [{ id: product, quantity: 2 }],
   key = requestId,
   session = token,
-) => store.placeOrder(session, items, "Test Customer", key);
+) => store.placeOrder(session, items, "Test Customer", key, ship);
 async function scalar(sql, args = []) {
   return (await store.query(sql, args))[0];
 }
@@ -37,7 +43,7 @@ before(async () => {
 });
 beforeEach(async () => {
   await db.exec(
-    "truncate public.order_items,public.orders,public.products,public.sessions,public.login_attempts cascade;",
+    "truncate public.reviews,public.order_items,public.orders,public.products,public.sessions,public.login_attempts cascade;",
   );
   await db.exec(
     await readFile(new URL("../database/seed.sql", import.meta.url), "utf8"),
@@ -275,4 +281,45 @@ test("archiving preserves history and supports cancellation stock restoration", 
     ),
     /no longer available/,
   );
+});
+test("orders store shipping details and reject a bad contact number", async () => {
+  const id = await order();
+  const saved = await scalar(
+    "select phone,address,city from public.orders where id=$1",
+    [id],
+  );
+  assert.deepEqual(
+    { ...saved },
+    { phone: ship.phone, address: ship.address, city: ship.city },
+  );
+  await assert.rejects(
+    store.placeOrder(
+      token,
+      [{ id: product, quantity: 1 }],
+      "Test Customer",
+      other,
+      { ...ship, phone: "abc" },
+    ),
+    /contact number/,
+  );
+});
+test("markPaid marks pending orders paid once", async () => {
+  const id = await order();
+  await store.markPaid(id, "0LD0123");
+  const o = await scalar(
+    "select payment_status,payment_method,payment_reference from public.orders where id=$1",
+    [id],
+  );
+  assert.equal(o.payment_status, "paid");
+  assert.equal(o.payment_reference, "0LD0123");
+});
+test("reviews: signed-in customers get one editable review per product", async () => {
+  await store.saveReview(token, product, 5, "Great");
+  await store.saveReview(token, product, 3, "Fine");
+  await store.saveReview(otherToken, product, 4, "Good");
+  const rows = await store.reviews(product);
+  assert.equal(rows.length, 2);
+  assert.ok(rows.some((r) => r.rating === 3 && r.comment === "Fine"));
+  await assert.rejects(store.saveReview("forged", product, 5, "x"), /Sign in/);
+  await assert.rejects(store.saveReview(token, product, 9, "x"));
 });
